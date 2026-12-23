@@ -3,6 +3,9 @@ import os
 import hmac
 import base64
 
+from pathlib import Path
+from Database.database import DATABASE_PATH, get_account_by_email
+
 SCRYPT_N = 2**14
 SCRYPT_R = 8
 SCRYPT_P = 1
@@ -31,6 +34,9 @@ def hash_password(password: str) -> tuple[str, str]:
     return password_hash, salted_encoded
 
 def verify_password(password: str, password_hash: str, salt: str) -> bool:
+    if not password:
+        return False
+
     try:
         salt_bytes = base64.b64decode(salt, validate=True)
         expected_hash = base64.b64decode(password_hash, validate=True)
@@ -50,3 +56,19 @@ def verify_password(password: str, password_hash: str, salt: str) -> bool:
         return hmac.compare_digest(derived_key, expected_hash)
     except (ValueError, TypeError):
         return False
+
+def authenticate_user(email: str, password: str, db_path = DATABASE_PATH) -> dict | None:
+    account = get_account_by_email(email, db_path)
+
+    if account is None:
+        return None
+
+    password_is_valid = verify_password(password, account['password_hash'], account['password_salt'])
+
+    if not password_is_valid:
+        return None
+
+    return {
+        'id': account['id'],
+        'email': account['email']
+    }
