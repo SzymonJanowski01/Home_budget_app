@@ -37,6 +37,59 @@ def initialize_db(db_path: Path = DATABASE_PATH) -> None:
 
         connection.executescript(schema)
 
+def create_account(email: str, password_hash: str, password_salt, currency: str = "PLN", db_path = DATABASE_PATH) -> int:
+    email = email.strip()
+    if not email:
+        raise ValueError("Email is required")
+    if not password_hash:
+        raise ValueError("Password is required")
+    if not password_salt:
+        raise ValueError("Password salt is required")
+
+    with get_connection(db_path) as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO accounts (email, password_hash, password_salt)
+            VALUES (?, ?, ?)
+            """,
+            (email, password_hash, password_salt),
+        )
+
+        account_id = cursor.lastrowid
+
+        connection.execute(
+            """
+            INSERT INTO households (account_id, currency)
+            VALUES (?, ?)
+            """,
+            (account_id, currency),
+        )
+
+        connection.execute(
+            """
+            INSERT INTO settings (account_id)
+            VALUES (?)
+            """,
+            (account_id,)
+        )
+
+        return account_id
+
+def get_account_by_email(email: str, db_path = DATABASE_PATH) -> dict[str, str] | None:
+    with get_connection(db_path) as connection:
+        cursor = connection.execute(
+            """
+            SELECT id, email, password_hash, password_salt, created_at
+            FROM accounts
+            WHERE email = ?
+            """,
+            (email.strip(),)
+        )
+
+        account = cursor.fetchone()
+
+        return dict(account) if account else None
+
 if __name__ == "__main__":
     initialize_db()
     print(f"Database initialized at: {DATABASE_PATH}")
