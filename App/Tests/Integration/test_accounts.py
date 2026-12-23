@@ -1,0 +1,80 @@
+import pytest
+import sqlite3
+
+from Database.database import create_account, get_account_by_email
+from Database.auth import hash_password
+
+def test_create_account(test_db_path):
+    password_hash, password_salt = hash_password("TestPassword123!")
+
+    account_id = create_account(
+        "test@example.com",
+        password_hash,
+        password_salt,
+        db_path=test_db_path
+    )
+
+    assert account_id > 0
+
+    account = get_account_by_email(
+        "test@example.com",
+        db_path=test_db_path
+    )
+
+    assert account is not None
+    assert account["email"] == "test@example.com"
+    assert account["password_hash"] == password_hash
+    assert account["password_salt"] == password_salt
+
+
+def test_account_creates_household_and_settings(test_db_path):
+    password_hash, password_salt = hash_password("TestPassword123!")
+
+    account_id = create_account(
+        "test@example.com",
+        password_hash,
+        password_salt,
+        db_path=test_db_path
+    )
+
+    with sqlite3.connect(test_db_path) as connection:
+        household = connection.execute(
+            "SELECT account_id FROM households WHERE account_id = ?",
+            (account_id,)
+        ).fetchone()
+
+        settings = connection.execute(
+            "SELECT account_id FROM settings WHERE account_id = ?",
+            (account_id,)
+        ).fetchone()
+
+    assert household is not None
+    assert settings is not None
+
+
+def test_duplicate_email(test_db_path):
+    password_hash, password_salt = hash_password("TestPassword123!")
+
+    create_account(
+        "test@example.com",
+        password_hash,
+        password_salt,
+        db_path=test_db_path
+    )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        create_account(
+            "test@example.com",
+            password_hash,
+            password_salt,
+            db_path=test_db_path
+        )
+
+
+def test_account_not_found(test_db_path):
+    account = get_account_by_email(
+        "nonexistent@example.com",
+        db_path=test_db_path
+    )
+
+    assert account is None
