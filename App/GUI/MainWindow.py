@@ -10,8 +10,11 @@ from GUI.frames.HistoryFrame import HistoryFrame
 
 
 class MainWindow(ctk.CTkFrame):
-    def __init__(self, master) -> None:
-        super().__init__(master)
+    def __init__(self, master, account_id=None, **kwargs) -> None:
+        super().__init__(master, **kwargs)
+
+        self.account_id = account_id
+
         self.pack(fill="both", expand=True)
 
         self.grid_rowconfigure(0, weight=1)
@@ -80,7 +83,7 @@ class MainWindow(ctk.CTkFrame):
 
         self.frames = {}
         for F in (HomeFrame, IncomeFrame, ExpensesFrame, AnalyticsFrame, HistoryFrame):
-            frame = F(self.container, corner_radius=20)
+            frame = F(self.container, account_id=self.account_id, corner_radius=20)
             self.frames[F.__name__] = frame
             frame.grid(row=0, column=0, sticky="nsew")
 

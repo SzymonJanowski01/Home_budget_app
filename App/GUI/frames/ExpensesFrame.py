@@ -4,7 +4,7 @@ from PIL import Image
 
 
 class ExpensesFrame(ctk.CTkFrame):
-    def __init__(self, parent, **kwargs):
+    def __init__(self, parent, account_id=None, **kwargs):
         super().__init__(parent, **kwargs)
 
         self.label = ctk.CTkLabel(self, text="Expenses Frame", font=ctk.CTkFont(size=20, weight="bold"))

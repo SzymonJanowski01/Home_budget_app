@@ -4,7 +4,7 @@ from PIL import Image
 
 
 class IncomeFrame(ctk.CTkFrame):
-    def __init__(self, parent, **kwargs):
+    def __init__(self, parent, account_id=None, **kwargs):
         super().__init__(parent, **kwargs)
 
         # Master frame geometry
