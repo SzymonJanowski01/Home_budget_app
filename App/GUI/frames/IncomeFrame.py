@@ -35,9 +35,10 @@ class IncomeFrame(ctk.CTkFrame):
         self.budget_split_button = ctk.CTkSegmentedButton(self.user_management_frame, corner_radius=50, height=35,
                                                           border_width=5, selected_color=("gray75", "gray25"),
                                                           selected_hover_color=("gray70", "gray30"),
-                                                          values=["Equal", "Proportionate", "Custom"],
+                                                          values=["Equal", "Proportionate"],
                                                           command=self.on_segmented_button_click)
         self.budget_split_button.grid(row=1, column=0, columnspan=100, pady=10, padx=10)
+        # TODO: get split button selection from db
         self.budget_split_button.set("Equal")
 
         self.new_user_name_entry = ctk.CTkEntry(self.user_management_frame, placeholder_text="Enter user name",
@@ -61,11 +62,14 @@ class IncomeFrame(ctk.CTkFrame):
         self.users = {}
         # 1: {"name": "Alice", "income": 5000}, 2: {"name": "Bob", "income": 3000}
 
+        # TODO: implement DB functionality to load expenses from DB
+        self.cumulative_monthly_expenses = 1000
+
         self.load_users()
 
     def on_segmented_button_click(self, value) -> None:
-        if len(self.users) < 2:
-            pass
+        self.budget_split_button.set(value)
+        self.load_users()
 
     def confirm_user_button_event(self) -> None:
         if len(self.users) < 5:
@@ -98,6 +102,8 @@ class IncomeFrame(ctk.CTkFrame):
         else:
             self.add_users_label.grid_forget()
             self.user_widgets = {}
+            users_total_income = sum(user["income"] for user in self.users.values())
+
             name_label = ctk.CTkLabel(self.user_list_frame, text="Name:", font=ctk.CTkFont(size=20, weight="bold"))
             name_label.grid(row=0, column=1, padx=5, pady=10)
             earnings_label = ctk.CTkLabel(self.user_list_frame, text="Earnings:",
@@ -121,6 +127,24 @@ class IncomeFrame(ctk.CTkFrame):
                 grid_splitter.grid(row=1 + counter, column=3, padx=5, pady=10)
                 contribution = ctk.CTkEntry(self.user_list_frame, width=200, height=35, corner_radius=50)
                 contribution.grid(row=1 + counter, column=4, padx=5, pady=10)
+                if not self.cumulative_monthly_expenses:
+                    contribution.insert(0, "No montly expenses.")
+                    contribution.configure(border_color="yellow")
+                elif self.cumulative_monthly_expenses > users_total_income:
+                    contribution.insert(0, "Not enough funds")
+                    contribution.configure(border_color="darkred")
+                else:
+                    if self.budget_split_button._current_value == "Equal":
+                        if any(user["income"] < (self.cumulative_monthly_expenses / len(self.users)) for user in
+                               self.users.values()):
+                            contribution.insert(0, "Equal split not attainable")
+                            contribution.configure(border_color="darkred")
+                        else:
+                            contribution.insert(0, round((self.cumulative_monthly_expenses / len(self.users)), 1))
+                    elif self.budget_split_button._current_value == "Proportionate":
+                        contribution.insert(0, round(
+                            float((user_items["income"] / users_total_income) * self.cumulative_monthly_expenses), 1))
+                contribution.configure(state="disabled")
                 grid_splitter_2 = ctk.CTkLabel(self.user_list_frame, text="|", font=ctk.CTkFont(size=20, weight="bold"))
                 grid_splitter_2.grid(row=1 + counter, column=5, padx=5, pady=10)
                 edit_button = ctk.CTkButton(self.user_list_frame, text="Edit", fg_color="blue", hover_color="darkblue",
