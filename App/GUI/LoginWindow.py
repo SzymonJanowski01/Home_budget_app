@@ -7,6 +7,7 @@ from PIL import Image
 from GUI.MainWindow import MainWindow
 from Database.auth import authenticate_user, hash_password
 from Database.database import create_account
+from Utils.recent_logins import load_recent_logins, save_recent_logins
 
 TESTING = True
 
@@ -41,13 +42,14 @@ class LoginWindow(ctk.CTkFrame):
         self.login_label.grid(row=3, column=1, columnspan=2, padx=10, pady=10)
 
         # TODO: In future add previously used emails to .json and show them as hints
-        self.login_email_entry = ctk.CTkEntry(self.login_frame, placeholder_text="Enter username or email!", width=250, height=35,
-                                              corner_radius=50)
+        self.login_email_entry = ctk.CTkComboBox(self.login_frame, values=load_recent_logins(), width=250, height=35,
+                                                 corner_radius=50)
         self.login_email_entry.grid(row=4, column=1, columnspan=2, padx=10, pady=10)
+        self.login_email_entry.set("Username or email")
         self.login_email_entry.bind("<Return>", lambda e: self.login())
 
         self.login_password = ctk.CTkEntry(self.login_frame, placeholder_text="Enter password!", width=250, height=35,
-                                           corner_radius=50, show="*")
+                                           corner_radius=50, show="*", justify="center")
         self.login_password.grid(row=5, column=1, columnspan=2, padx=10, pady=10)
         self.login_password.bind("<Return>", lambda e: self.login())
         self.login_button = ctk.CTkButton(self.login_frame, text="Confirm", fg_color="blue", hover_color="darkblue",
@@ -101,11 +103,11 @@ class LoginWindow(ctk.CTkFrame):
                                                  width=20, command=self.switch_to_login)
         self.login_option_button.grid(row=0, column=1, pady=10)
 
-    # TODO: login and signup actual implementation
     def login(self, event=None):
         if TESTING:
-            self.go_to_main_window(account["id"])
+            self.go_to_main_window()
             return
+
         identifier = self.login_email_entry.get().strip()
         password = self.login_password.get()
 
@@ -126,6 +128,11 @@ class LoginWindow(ctk.CTkFrame):
                 icon="Cancel"
             )
             return
+
+        try:
+            save_recent_logins(identifier)
+        except OSError:
+            pass
 
         self.go_to_main_window(account["id"])
 
