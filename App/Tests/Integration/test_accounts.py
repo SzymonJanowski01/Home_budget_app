@@ -1,13 +1,14 @@
 import pytest
 import sqlite3
 
-from Database.database import create_account, get_account_by_email
+from Database.database import create_account, get_account_by_identifier
 from Database.auth import hash_password, authenticate_user
 
 def test_create_account(test_db_path):
     password_hash, password_salt = hash_password("TestPassword123!")
 
     account_id = create_account(
+        "test",
         "test@example.com",
         password_hash,
         password_salt,
@@ -16,7 +17,7 @@ def test_create_account(test_db_path):
 
     assert account_id > 0
 
-    account = get_account_by_email(
+    account = get_account_by_identifier(
         "test@example.com",
         db_path=test_db_path
     )
@@ -31,6 +32,7 @@ def test_account_creates_household_and_settings(test_db_path):
     password_hash, password_salt = hash_password("TestPassword123!")
 
     account_id = create_account(
+        "test",
         "test@example.com",
         password_hash,
         password_salt,
@@ -56,6 +58,7 @@ def test_duplicate_email(test_db_path):
     password_hash, password_salt = hash_password("TestPassword123!")
 
     create_account(
+        "test",
         "test@example.com",
         password_hash,
         password_salt,
@@ -64,7 +67,28 @@ def test_duplicate_email(test_db_path):
 
     with pytest.raises(sqlite3.IntegrityError):
         create_account(
+            "test2",
             "test@example.com",
+            password_hash,
+            password_salt,
+            db_path=test_db_path
+        )
+
+def test_duplicate_username(test_db_path):
+    password_hash, password_salt = hash_password("TestPassword123!")
+
+    create_account(
+        "test",
+        "test@example.com",
+        password_hash,
+        password_salt,
+        db_path=test_db_path
+    )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        create_account(
+            "test",
+            "test1@example.com",
             password_hash,
             password_salt,
             db_path=test_db_path
@@ -72,7 +96,7 @@ def test_duplicate_email(test_db_path):
 
 
 def test_account_not_found(test_db_path):
-    account = get_account_by_email(
+    account = get_account_by_identifier(
         "nonexistent@example.com",
         db_path=test_db_path
     )
@@ -84,6 +108,7 @@ def create_test_account(test_db_path, password="correct-password"):
     password_hash, password_salt = hash_password(password)
 
     create_account(
+        username="test",
         email="test@example.com",
         password_hash=password_hash,
         password_salt=password_salt,

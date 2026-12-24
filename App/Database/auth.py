@@ -4,7 +4,7 @@ import hmac
 import base64
 
 from pathlib import Path
-from Database.database import DATABASE_PATH, get_account_by_email
+from Database.database import DATABASE_PATH, get_account_by_identifier
 
 SCRYPT_N = 2**14
 SCRYPT_R = 8
@@ -57,8 +57,8 @@ def verify_password(password: str, password_hash: str, salt: str) -> bool:
     except (ValueError, TypeError):
         return False
 
-def authenticate_user(email: str, password: str, db_path = DATABASE_PATH) -> dict | None:
-    account = get_account_by_email(email, db_path)
+def authenticate_user(identifier: str, password: str, db_path = DATABASE_PATH) -> dict | None:
+    account = get_account_by_identifier(identifier, db_path)
 
     if account is None:
         return None
@@ -70,5 +70,6 @@ def authenticate_user(email: str, password: str, db_path = DATABASE_PATH) -> dic
 
     return {
         'id': account['id'],
+        "username": account['username'],
         'email': account['email']
     }

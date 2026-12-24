@@ -1,8 +1,12 @@
+import sqlite3
+
 import customtkinter as ctk
 from CTkMessagebox import CTkMessagebox
 from PIL import Image
 
 from GUI.MainWindow import MainWindow
+from Database.auth import authenticate_user, hash_password
+from Database.database import create_account
 
 TESTING = True
 
@@ -37,7 +41,7 @@ class LoginWindow(ctk.CTkFrame):
         self.login_label.grid(row=3, column=1, columnspan=2, padx=10, pady=10)
 
         # TODO: In future add previously used emails to .json and show them as hints
-        self.login_email_entry = ctk.CTkEntry(self.login_frame, placeholder_text="Enter email!", width=250, height=35,
+        self.login_email_entry = ctk.CTkEntry(self.login_frame, placeholder_text="Enter username or email!", width=250, height=35,
                                               corner_radius=50)
         self.login_email_entry.grid(row=4, column=1, columnspan=2, padx=10, pady=10)
         self.login_email_entry.bind("<Return>", lambda e: self.login())
@@ -78,11 +82,11 @@ class LoginWindow(ctk.CTkFrame):
         self.signup_password = ctk.CTkEntry(self.signup_frame, placeholder_text="Enter password!", width=250, height=35,
                                             corner_radius=50, show="*")
         self.signup_password.grid(row=6, column=1, columnspan=2, padx=10, pady=10)
-        self.signup_password.bind("<Return>", lambda e: self.login())
+        self.signup_password.bind("<Return>", lambda e: self.signup())
         self.signup_confirm_password = ctk.CTkEntry(self.signup_frame, placeholder_text="Confirm password!", width=250,
                                                     height=35, corner_radius=50, show="*")
         self.signup_confirm_password.grid(row=7, column=1, columnspan=2, padx=10, pady=10)
-        self.signup_confirm_password.bind("<Return>", lambda e: self.login())
+        self.signup_confirm_password.bind("<Return>", lambda e: self.signup())
         self.signup_button = ctk.CTkButton(self.signup_frame, text="Confirm", fg_color="blue", hover_color="darkblue",
                                            corner_radius=50, height=35, width=150, command=self.signup)
         self.signup_button.grid(row=8, column=1, columnspan=2, padx=10, pady=10)
@@ -98,39 +102,72 @@ class LoginWindow(ctk.CTkFrame):
         self.login_option_button.grid(row=0, column=1, pady=10)
 
     # TODO: login and signup actual implementation
-    def login(self):
+    def login(self, event=None):
         if TESTING:
-            self.destroy()
+            self.go_to_main_window(account["id"])
+            return
+        identifier = self.login_email_entry.get().strip()
+        password = self.login_password.get()
 
-            width, height = 1400, 700
-            # noinspection PyUnresolvedReferences
-            self.master.geometry(f"{width}x{height}")
-            # noinspection PyUnresolvedReferences
-            self.master.minsize(1200, 650)
+        if not identifier or not password:
+            CTkMessagebox(
+                title="Login Error",
+                message="Please fill all required fields.",
+                icon="Warning"
+            )
+            return
 
-            x = (self.master.winfo_screenwidth() // 2) - (width // 2)
-            y = (self.master.winfo_screenheight() // 2) - (height // 2)
-            # noinspection PyUnresolvedReferences
-            self.master.geometry(f"{width}x{height}+{x}+{y}")
+        account = authenticate_user(identifier, password)
 
-            MainWindow(self.master)
+        if account is None:
+            CTkMessagebox(
+                title="Login Error",
+                message="Invalid username, email, or password.",
+                icon="Cancel"
+            )
+            return
+
+        self.go_to_main_window(account["id"])
 
     def signup(self):
         if TESTING:
-            self.destroy()
+            self.go_to_main_window()
+            return
 
-            width, height = 1400, 700
-            # noinspection PyUnresolvedReferences
-            self.master.geometry(f"{width}x{height}")
-            # noinspection PyUnresolvedReferences
-            self.master.minsize(1200, 650)
+        username = self.signup_username.get()
+        email = self.signup_email.get().strip()
+        password = self.signup_password.get()
+        confirm_password = self.signup_confirm_password.get()
 
-            x = (self.master.winfo_screenwidth() // 2) - (width // 2)
-            y = (self.master.winfo_screenheight() // 2) - (height // 2)
-            # noinspection PyUnresolvedReferences
-            self.master.geometry(f"{width}x{height}+{x}+{y}")
+        if not username or not email or not password or not confirm_password:
+            CTkMessagebox(
+                title="Signup Error",
+                message="Please fill all required fields.",
+                icon="Warning"
+            )
+            return
 
-            MainWindow(self.master)
+        if password != confirm_password:
+            CTkMessagebox(
+                title="Signup Error",
+                message="Passwords do not match.",
+                icon="Warning"
+            )
+            return
+
+        try:
+            password_hash, password_salt = hash_password(password)
+
+            account_id = create_account(username, email, password_hash, password_salt)
+        except sqlite3.IntegrityError as e:
+            CTkMessagebox(
+                title="Signup Error",
+                message="An account with this email already exists.",
+                icon="warning"
+            )
+            return
+
+        self.go_to_main_window(account_id)
 
     def switch_to_signup(self):
         self.login_frame.grid_forget()
@@ -139,3 +176,19 @@ class LoginWindow(ctk.CTkFrame):
     def switch_to_login(self):
         self.signup_frame.grid_forget()
         self.login_frame.grid(row=0, column=0, sticky="nsew")
+
+    def go_to_main_window(self, account_id=None):
+        self.destroy()
+
+        width, height = 1400, 700
+        # noinspection PyUnresolvedReferences
+        self.master.geometry(f"{width}x{height}")
+        # noinspection PyUnresolvedReferences
+        self.master.minsize(1200, 650)
+
+        x = (self.master.winfo_screenwidth() // 2) - (width // 2)
+        y = (self.master.winfo_screenheight() // 2) - (height // 2)
+        # noinspection PyUnresolvedReferences
+        self.master.geometry(f"{width}x{height}+{x}+{y}")
+
+        MainWindow(self.master, account_id=account_id)

@@ -37,7 +37,7 @@ def initialize_db(db_path: Path = DATABASE_PATH) -> None:
 
         connection.executescript(schema)
 
-def create_account(email: str, password_hash: str, password_salt, currency: str = "PLN", db_path = DATABASE_PATH) -> int:
+def create_account(username: str, email: str, password_hash: str, password_salt, currency: str = "PLN", db_path = DATABASE_PATH) -> int:
     email = email.strip()
     if not email:
         raise ValueError("Email is required")
@@ -49,10 +49,10 @@ def create_account(email: str, password_hash: str, password_salt, currency: str 
     with get_connection(db_path) as connection:
         cursor = connection.execute(
             """
-            INSERT INTO accounts (email, password_hash, password_salt)
-            VALUES (?, ?, ?)
+            INSERT INTO accounts (username, email, password_hash, password_salt)
+            VALUES (?, ?, ?, ?)
             """,
-            (email, password_hash, password_salt),
+            (username, email, password_hash, password_salt),
         )
 
         account_id = cursor.lastrowid
@@ -75,15 +75,20 @@ def create_account(email: str, password_hash: str, password_salt, currency: str 
 
         return account_id
 
-def get_account_by_email(email: str, db_path = DATABASE_PATH) -> dict[str, str] | None:
+def get_account_by_identifier(identifier: str, db_path = DATABASE_PATH) -> dict[str, str] | None:
+    identifier = identifier.strip()
+
+    if not identifier:
+        return None
+
     with get_connection(db_path) as connection:
         cursor = connection.execute(
             """
-            SELECT id, email, password_hash, password_salt, created_at
+            SELECT id, username, email, password_hash, password_salt, created_at
             FROM accounts
-            WHERE email = ?
+            WHERE username = ? OR email = ?
             """,
-            (email.strip(),)
+            (identifier, identifier)
         )
 
         account = cursor.fetchone()
