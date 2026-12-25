@@ -2,14 +2,15 @@ import customtkinter as ctk
 from CTkMessagebox import CTkMessagebox
 from PIL import Image
 
-from Database.database import get_members, add_member, update_member, delete_member
+from Database.database import get_members, add_member, update_member, delete_member, DATABASE_PATH
 
 
 class IncomeFrame(ctk.CTkFrame):
-    def __init__(self, parent, account_id=None, **kwargs):
+    def __init__(self, parent, account_id=None, db_path=DATABASE_PATH, **kwargs):
         super().__init__(parent, **kwargs)
 
         self.account_id = account_id
+        self.db_path = db_path
 
         # Master frame geometry
         self.grid_rowconfigure(1, weight=1)
@@ -99,7 +100,7 @@ class IncomeFrame(ctk.CTkFrame):
             if not name or income < 0:
                 raise ValueError
 
-            add_member(self.account_id, name, income)
+            add_member(self.account_id, name, income, db_path=self.db_path)
 
             self.new_user_name_entry.delete(0, "end")
             self.new_user_income_entry.delete(0, "end")
@@ -121,11 +122,11 @@ class IncomeFrame(ctk.CTkFrame):
         if self.account_id is None:
             self.users = {}
         else:
-            members = get_members(self.account_id)
+            members = get_members(self.account_id, db_path=self.db_path)
             self.users = {
-                members["id"]: {
-                    "name": members["name"],
-                    "income": members["income"]
+                member["id"]: {
+                    "name": member["name"],
+                    "income": member["monthly_income"]
                 }
                 for member in members
             }
@@ -241,11 +242,11 @@ class IncomeFrame(ctk.CTkFrame):
             if not name or income < 0:
                 raise ValueError
 
-            updated = update_member(
-                self.account_id,
+            updated = update_member(self.account_id,
                 user_id,
                 widgets["name"].get(),
-                float(widgets["income"].get())
+                float(widgets["income"].get(),
+                db_path=self.db_path)
             )
 
             if not updated:
@@ -294,7 +295,7 @@ class IncomeFrame(ctk.CTkFrame):
         self.currently_editing_user_id = None
 
     def remove_user(self, user_id: int) -> None:
-        deleted = delete_member(self.account_id, user_id)
+        deleted = delete_member(self.account_id, user_id, db_path=self.db_path)
 
         if not deleted:
             CTkMessagebox(

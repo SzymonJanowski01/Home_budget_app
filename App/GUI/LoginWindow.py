@@ -6,15 +6,20 @@ from PIL import Image
 
 from GUI.MainWindow import MainWindow
 from Database.auth import authenticate_user, hash_password
-from Database.database import create_account
+from Database.database import DATABASE_PATH, create_account
 from Utils.recent_logins import load_recent_logins, save_recent_logins
 
 TESTING = True
 
 
 class LoginWindow(ctk.CTkFrame):
-    def __init__(self, master) -> None:
+    def __init__(self, master, testing=False, account_id=None, db_path=DATABASE_PATH) -> None:
         super().__init__(master)
+
+        self.testing = testing
+        self.account_id = account_id
+        self.db_path = db_path
+
         self.pack(fill="both", expand=True)
 
         self.rowconfigure(0, weight=1)
@@ -103,9 +108,8 @@ class LoginWindow(ctk.CTkFrame):
         self.login_option_button.grid(row=0, column=1, pady=10)
 
     def login(self, event=None):
-        if TESTING:
-            self.login_email_entry.set(" ")
-            self.go_to_main_window()
+        if self.testing:
+            self.go_to_main_window(self.account_id)
             return
 
         identifier = self.login_email_entry.get().strip()
@@ -119,7 +123,7 @@ class LoginWindow(ctk.CTkFrame):
             )
             return
 
-        account = authenticate_user(identifier, password)
+        account = authenticate_user(identifier, password, self.db_path)
 
         if account is None:
             CTkMessagebox(
@@ -137,8 +141,8 @@ class LoginWindow(ctk.CTkFrame):
         self.go_to_main_window(account["id"])
 
     def signup(self):
-        if TESTING:
-            self.go_to_main_window()
+        if self.testing:
+            self.go_to_main_window(self.account_id)
             return
 
         username = self.signup_username.get()
@@ -165,7 +169,7 @@ class LoginWindow(ctk.CTkFrame):
         try:
             password_hash, password_salt = hash_password(password)
 
-            account_id = create_account(username, email, password_hash, password_salt)
+            account_id = create_account(username, email, password_hash, password_salt, self.db_path)
         except sqlite3.IntegrityError as e:
             CTkMessagebox(
                 title="Signup Error",
@@ -198,4 +202,4 @@ class LoginWindow(ctk.CTkFrame):
         # noinspection PyUnresolvedReferences
         self.master.geometry(f"{width}x{height}+{x}+{y}")
 
-        MainWindow(self.master, account_id=account_id)
+        MainWindow(self.master, account_id=account_id, db_path=self.db_path)

@@ -9,6 +9,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 DATA_DIR = PROJECT_ROOT / "data"
 DATABASE_PATH = DATA_DIR / "budget.db"
+DEV_DATABASE_PATH = DATA_DIR / "dev_budget.db"
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
@@ -101,13 +102,13 @@ def get_account_by_identifier(identifier: str, db_path = DATABASE_PATH) -> dict[
         return dict(account) if account else None
 
 # region Member
-def get_members(account_id: int, db_path = DATABASE_PATH) -> list[dict[str, str]]:
+def get_members(account_id: int, db_path: Path = DATABASE_PATH) -> list[dict]:
     with get_connection(db_path) as connection:
         rows = connection.execute(
             """
             SELECT members.id, members.name, members.monthly_income
             FROM members
-            JOIN households ON members.account_id = households.id
+            JOIN households ON members.household_id = households.id
             WHERE households.account_id = ?
             ORDER BY members.id
             """,
@@ -125,7 +126,7 @@ def add_member(account_id: int, name: str, income: float, db_path = DATABASE_PAT
 
     with get_connection(db_path) as connection:
         household = connection.execute(
-            "SELECT id FROM households WHERE account.id = ?",
+            "SELECT id FROM households WHERE account_id = ?",
             (account_id,)
         ).fetchone()
 

@@ -7,11 +7,15 @@ from GUI.frames.IncomeFrame import IncomeFrame
 from GUI.frames.ExpensesFrame import ExpensesFrame
 from GUI.frames.AnalyticsFrame import AnalyticsFrame
 from GUI.frames.HistoryFrame import HistoryFrame
+from Database.database import DATABASE_PATH
 
 
 class MainWindow(ctk.CTkFrame):
-    def __init__(self, master, account_id=None, **kwargs) -> None:
+    def __init__(self, master, account_id=None, db_path=DATABASE_PATH, **kwargs) -> None:
         super().__init__(master, **kwargs)
+
+        self.account_id = account_id
+        self.db_path = db_path
 
         self.account_id = account_id
 
@@ -83,7 +87,7 @@ class MainWindow(ctk.CTkFrame):
 
         self.frames = {}
         for F in (HomeFrame, IncomeFrame, ExpensesFrame, AnalyticsFrame, HistoryFrame):
-            frame = F(self.container, account_id=self.account_id, corner_radius=20)
+            frame = F(self.container, account_id=self.account_id, db_path=self.db_path, corner_radius=20)
             self.frames[F.__name__] = frame
             frame.grid(row=0, column=0, sticky="nsew")
 
