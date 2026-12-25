@@ -41,7 +41,6 @@ class LoginWindow(ctk.CTkFrame):
         self.login_label = ctk.CTkLabel(self.login_frame, text="Log-in!", font=ctk.CTkFont(size=20, weight="bold"))
         self.login_label.grid(row=3, column=1, columnspan=2, padx=10, pady=10)
 
-        # TODO: In future add previously used emails to .json and show them as hints
         self.login_email_entry = ctk.CTkComboBox(self.login_frame, values=load_recent_logins(), width=250, height=35,
                                                  corner_radius=50)
         self.login_email_entry.grid(row=4, column=1, columnspan=2, padx=10, pady=10)
@@ -105,6 +104,7 @@ class LoginWindow(ctk.CTkFrame):
 
     def login(self, event=None):
         if TESTING:
+            self.login_email_entry.set(" ")
             self.go_to_main_window()
             return
 
