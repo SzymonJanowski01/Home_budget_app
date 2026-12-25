@@ -245,8 +245,8 @@ class IncomeFrame(ctk.CTkFrame):
             updated = update_member(self.account_id,
                 user_id,
                 widgets["name"].get(),
-                float(widgets["income"].get(),
-                db_path=self.db_path)
+                float(widgets["income"].get()),
+                db_path=self.db_path
             )
 
             if not updated:
