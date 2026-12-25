@@ -2,10 +2,14 @@ import customtkinter as ctk
 from CTkMessagebox import CTkMessagebox
 from PIL import Image
 
+from Database.database import get_members, add_member, update_member, delete_member
+
 
 class IncomeFrame(ctk.CTkFrame):
     def __init__(self, parent, account_id=None, **kwargs):
         super().__init__(parent, **kwargs)
+
+        self.account_id = account_id
 
         # Master frame geometry
         self.grid_rowconfigure(1, weight=1)
@@ -58,7 +62,6 @@ class IncomeFrame(ctk.CTkFrame):
                                             font=ctk.CTkFont(size=16))
 
         # Load existing users from DB, otherwise create empty list
-        # TODO: implement DB functionality to load users, for now just use test dict
         self.users = {}
         # 1: {"name": "Alice", "income": 5000}, 2: {"name": "Bob", "income": 3000}
 
@@ -72,33 +75,61 @@ class IncomeFrame(ctk.CTkFrame):
         self.load_users()
 
     def confirm_user_button_event(self) -> None:
-        if len(self.users) < 5:
-            try:
-                name = self.new_user_name_entry.get()
-                income = float(self.new_user_income_entry.get())
-                if name == "" or income < 0:
-                    raise ValueError("Invalid input")
-                new_user_id = max(self.users.keys(), default=0) + 1
-                self.users[new_user_id] = {"name": name, "income": income}
-                self.load_users()
-                self.new_user_name_entry.delete(0, "end")
-                self.new_user_income_entry.delete(0, "end")
-                self.focus_set()
-            except ValueError:
-                CTkMessagebox(title="Invalid Input",
-                              message="Please enter a valid name and a positive number for income.",
-                              icon="cancel")
-        else:
-            CTkMessagebox(title="User Limit Reached",
-                          message="You have reached the maximum number of users (5)."
-                                  " Please remove a user before adding another.",
-                          icon="warning")
-        # TODO: implement functionality to add user to DB
+        if len(self.users) >= 5:
+            CTkMessagebox(
+                title="User Limit Reached",
+                message="You have reached the maximum number of users (5).",
+                icon="warning"
+            )
+            return
+
+        if self.account_id is None:
+            CTkMessagebox(
+                title="Database Error",
+                message="No account is currently selected.",
+                icon="warning"
+            )
+            return
+
+        try:
+            name = self.new_user_name_entry.get().strip()
+            income_text = self.new_user_income_entry.get().strip()
+            income = float(income_text) if income_text else 0.0
+
+            if not name or income < 0:
+                raise ValueError
+
+            add_member(self.account_id, name, income)
+
+            self.new_user_name_entry.delete(0, "end")
+            self.new_user_income_entry.delete(0, "end")
+            self.focus_set()
+
+            self.load_users()
+
+        except ValueError:
+            CTkMessagebox(
+                title="Invalid Input",
+                message="Please enter a valid name and a non-negative income.",
+                icon="cancel"
+            )
 
     def load_users(self) -> None:
-        # TODO: implement loading from DB
         self.clear_user_list()
         self.user_widgets = {}
+
+        if self.account_id is None:
+            self.users = {}
+        else:
+            members = get_members(self.account_id)
+            self.users = {
+                members["id"]: {
+                    "name": members["name"],
+                    "income": members["income"]
+                }
+                for member in members
+            }
+
         if len(self.users) == 0:
             self.add_users_label.grid(row=6, column=0, columnspan=100, pady=20, padx=20)
             return
@@ -201,41 +232,40 @@ class IncomeFrame(ctk.CTkFrame):
     def save_modified_user(self, user_id: int) -> None:
         widgets = self.user_widgets[user_id]
 
-        # Get window theme to ensure proper default border color
-        theme = ctk.ThemeManager.theme["CTkEntry"]
-        if widgets["name"]._get_appearance_mode() == "light":
-            default = 0
-        else:
-            default = 1
+        name = widgets["name"].get().strip()
+        income_text = widgets["income"].get().strip()
 
-        # Check if there are any changes and if so - validate them
-        if widgets["name"].get() == widgets["original_name"] and widgets["income"].get() == widgets["original_income"]:
-            pass
-        else:
-            try:
-                if not widgets["name"].get():
-                    raise ValueError("Invalid input")
-                elif not widgets["income"].get():
-                    widgets["income"].insert(0, float(0))
-                elif float(widgets["income"].get()) < 0:
-                    raise ValueError("Invalid input")
-            except (ValueError, TypeError):
-                CTkMessagebox(title="Invalid Input",
-                              message="Please enter a valid name and a positive number for income.",
-                              icon="cancel")
+        try:
+            income = float(income_text) if income_text else 0.0
+
+            if not name or income < 0:
+                raise ValueError
+
+            updated = update_member(
+                self.account_id,
+                user_id,
+                widgets["name"].get(),
+                float(widgets["income"].get())
+            )
+
+            if not updated:
+                CTkMessagebox(
+                    title="Error",
+                    message="Could not update the selected member.",
+                    icon="warning"
+                )
                 return
 
-        widgets["name"].configure(state="disabled", border_color=theme["border_color"][default])
-        widgets["income"].configure(state="disabled", border_color=theme["border_color"][default])
-
-        # Bring back original buttons
-        widgets["confirm_button"].grid_forget()
-        widgets["cancel_button"].grid_forget()
-        widgets["edit_button"].grid(row=widgets["row"], column=6, padx=5, pady=10)
-        widgets["remove_button"].grid(row=widgets["row"], column=7, padx=5, pady=10)
+        except ValueError:
+            CTkMessagebox(
+                title="Invalid Input",
+                message="Please enter a valid name and a non-negative income.",
+                icon="cancel"
+            )
+            return
 
         self.currently_editing_user_id = None
-        # TODO: DB editing
+        self.load_users()
 
     def cancel_editing(self, user_id: int) -> None:
         widgets = self.user_widgets[user_id]
@@ -264,8 +294,16 @@ class IncomeFrame(ctk.CTkFrame):
         self.currently_editing_user_id = None
 
     def remove_user(self, user_id: int) -> None:
-        del self.users[user_id]
-        self.clear_user_list()
+        deleted = delete_member(self.account_id, user_id)
+
+        if not deleted:
+            CTkMessagebox(
+                title="Error",
+                message="Could not remove the selected member.",
+                icon="warning"
+            )
+            return
+
         self.load_users()
 
     def clear_user_list(self) -> None:

@@ -3,12 +3,16 @@ from pathlib import Path
 from contextlib import contextmanager
 from collections.abc import Iterator
 
+from numpy.ma.extras import row_stack
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 DATA_DIR = PROJECT_ROOT / "data"
 DATABASE_PATH = DATA_DIR / "budget.db"
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+
+MAX_HOUSEHOLD_MEMBERS = 5
 
 @contextmanager
 def get_connection(
@@ -37,6 +41,7 @@ def initialize_db(db_path: Path = DATABASE_PATH) -> None:
 
         connection.executescript(schema)
 
+# region Account
 def create_account(username: str, email: str, password_hash: str, password_salt, currency: str = "PLN", db_path = DATABASE_PATH) -> int:
     email = email.strip()
     if not email:
@@ -94,6 +99,91 @@ def get_account_by_identifier(identifier: str, db_path = DATABASE_PATH) -> dict[
         account = cursor.fetchone()
 
         return dict(account) if account else None
+
+# region Member
+def get_members(account_id: int, db_path = DATABASE_PATH) -> list[dict[str, str]]:
+    with get_connection(db_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT members.id, members.name, members.monthly_income
+            FROM members
+            JOIN households ON members.account_id = households.id
+            WHERE households.account_id = ?
+            ORDER BY members.id
+            """,
+            (account_id,)
+        ).fetchall()
+
+        return [dict(row) for row in rows]
+
+def add_member(account_id: int, name: str, income: float, db_path = DATABASE_PATH) -> int:
+    name = name.strip()
+    income = float(income)
+
+    if not name or income < 0:
+        raise ValueError("Invalid member details")
+
+    with get_connection(db_path) as connection:
+        household = connection.execute(
+            "SELECT id FROM households WHERE account.id = ?",
+            (account_id,)
+        ).fetchone()
+
+        member_count = connection.execute(
+            "SELECT COUNT(*) FROM members WHERE household_id = ?",
+            (household["id"],)
+        ).fetchone()[0]
+
+        if member_count >= MAX_HOUSEHOLD_MEMBERS:
+            raise ValueError("Maximum household member limit reached.")
+
+        cursor = connection.execute(
+            """
+            INSERT INTO members (household_id, name, monthly_income)
+            VALUES (?, ?, ?)
+            """,
+            (household["id"], name, income)
+        )
+
+        return cursor.lastrowid
+
+def update_member(account_id: int, member_id: int, name: str, income: float, db_path: Path = DATABASE_PATH) -> bool:
+
+    name = name.strip()
+    income = float(income)
+
+    if not name or income < 0:
+        raise ValueError("Invalid member details.")
+
+    with get_connection(db_path) as connection:
+        cursor = connection.execute(
+            """
+            UPDATE members
+            SET name = ?, monthly_income = ?
+            WHERE id = ?
+              AND household_id = (
+                  SELECT id FROM households WHERE account_id = ?
+              )
+            """,
+            (name, income, member_id, account_id)
+        )
+
+        return cursor.rowcount > 0
+
+def delete_member(account_id: int, member_id: int, db_path: Path = DATABASE_PATH) -> bool:
+    with get_connection(db_path) as connection:
+        cursor = connection.execute(
+            """
+            DELETE FROM members
+            WHERE id = ?
+              AND household_id = (
+                  SELECT id FROM households WHERE account_id = ?
+              )
+            """,
+            (member_id, account_id)
+        )
+
+        return cursor.rowcount > 0
 
 if __name__ == "__main__":
     initialize_db()
