@@ -1,4 +1,5 @@
 import sqlite3
+import math
 from pathlib import Path
 from contextlib import contextmanager
 from collections.abc import Iterator
@@ -15,9 +16,12 @@ SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 MAX_HOUSEHOLD_MEMBERS = 5
 
+EXPENSE_PERIODS = {"Daily", "Weekly", "Bi-weekly", "Monthly", "Bi-monthly", "Quarterly", "Yearly"}
+
+
 @contextmanager
 def get_connection(
-    db_path: Path = DATABASE_PATH
+        db_path: Path = DATABASE_PATH
 ) -> Iterator[sqlite3.Connection]:
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -35,6 +39,7 @@ def get_connection(
     finally:
         connection.close()
 
+
 def initialize_db(db_path: Path = DATABASE_PATH) -> None:
     with get_connection(db_path) as connection:
         with open(SCHEMA_PATH, "r", encoding="utf-8") as schema_file:
@@ -42,8 +47,10 @@ def initialize_db(db_path: Path = DATABASE_PATH) -> None:
 
         connection.executescript(schema)
 
+
 # region Account
-def create_account(username: str, email: str, password_hash: str, password_salt, currency: str = "PLN", db_path = DATABASE_PATH) -> int:
+def create_account(username: str, email: str, password_hash: str, password_salt, currency: str = "PLN",
+                   db_path=DATABASE_PATH) -> int:
     email = email.strip()
     if not email:
         raise ValueError("Email is required")
@@ -81,7 +88,8 @@ def create_account(username: str, email: str, password_hash: str, password_salt,
 
         return account_id
 
-def get_account_by_identifier(identifier: str, db_path = DATABASE_PATH) -> dict[str, str] | None:
+
+def get_account_by_identifier(identifier: str, db_path=DATABASE_PATH) -> dict[str, str] | None:
     identifier = identifier.strip()
 
     if not identifier:
@@ -101,6 +109,7 @@ def get_account_by_identifier(identifier: str, db_path = DATABASE_PATH) -> dict[
 
         return dict(account) if account else None
 
+
 # region Member
 def get_members(account_id: int, db_path: Path = DATABASE_PATH) -> list[dict]:
     with get_connection(db_path) as connection:
@@ -117,7 +126,8 @@ def get_members(account_id: int, db_path: Path = DATABASE_PATH) -> list[dict]:
 
         return [dict(row) for row in rows]
 
-def add_member(account_id: int, name: str, income: float, db_path = DATABASE_PATH) -> int:
+
+def add_member(account_id: int, name: str, income: float, db_path=DATABASE_PATH) -> int:
     name = name.strip()
     income = float(income)
 
@@ -148,8 +158,8 @@ def add_member(account_id: int, name: str, income: float, db_path = DATABASE_PAT
 
         return cursor.lastrowid
 
-def update_member(account_id: int, member_id: int, name: str, income: float, db_path: Path = DATABASE_PATH) -> bool:
 
+def update_member(account_id: int, member_id: int, name: str, income: float, db_path: Path = DATABASE_PATH) -> bool:
     name = name.strip()
     income = float(income)
 
@@ -171,6 +181,7 @@ def update_member(account_id: int, member_id: int, name: str, income: float, db_
 
         return cursor.rowcount > 0
 
+
 def delete_member(account_id: int, member_id: int, db_path: Path = DATABASE_PATH) -> bool:
     with get_connection(db_path) as connection:
         cursor = connection.execute(
@@ -182,6 +193,166 @@ def delete_member(account_id: int, member_id: int, db_path: Path = DATABASE_PATH
               )
             """,
             (member_id, account_id)
+        )
+
+        return cursor.rowcount > 0
+
+
+# region Expense
+def validate_expense(name: str, amount: float, period: str) -> tuple[str, float]:
+
+    name = name.strip()
+
+    try:
+        amount = float(amount)
+    except (ValueError, TypeError):
+        raise ValueError("Expense amount must be a valid number.")
+
+    if not name:
+        raise ValueError("Expense name cannot be empty.")
+
+    if not math.isfinite(amount) or amount <= 0:
+        raise ValueError("Expense amount must be greater than zero.")
+
+    if period not in EXPENSE_PERIODS:
+        raise ValueError("Invalid expense recurrence period.")
+
+    return name, amount
+
+
+def get_expenses(account_id: int, db_path: Path = DATABASE_PATH, active_only: bool = True) -> list[dict]:
+
+    with get_connection(db_path) as connection:
+        query = """
+            SELECT expenses.id,
+                   expenses.name,
+                   expenses.amount,
+                   expenses.period,
+                   expenses.is_tracked,
+                   expenses.is_active,
+                   expenses.created_at
+            FROM expenses
+            JOIN households
+                ON expenses.household_id = households.id
+            WHERE households.account_id = ?
+        """
+
+        if active_only:
+            query += " AND expenses.is_active = 1"
+
+        query += " ORDER BY expenses.id"
+
+        rows = connection.execute(
+            query,
+            (account_id,)
+        ).fetchall()
+
+        return [dict(row) for row in rows]
+
+
+def add_expense(account_id: int, name: str, amount: float, period: str, is_tracked: bool = False,
+                db_path: Path = DATABASE_PATH) -> int:
+
+    name, amount = validate_expense(name, amount, period)
+
+    with get_connection(db_path) as connection:
+        household = connection.execute(
+            "SELECT id FROM households WHERE account_id = ?",
+            (account_id,)
+        ).fetchone()
+
+        if household is None:
+            raise ValueError("Household not found.")
+
+        cursor = connection.execute(
+            """
+            INSERT INTO expenses (
+                household_id,
+                name,
+                amount,
+                period,
+                is_tracked
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                household["id"],
+                name,
+                amount,
+                period,
+                int(bool(is_tracked))
+            )
+        )
+
+        return cursor.lastrowid
+
+
+def update_expense(account_id: int, expense_id: int, name: str, amount: float, period: str, is_tracked: bool,
+                   db_path: Path = DATABASE_PATH) -> bool:
+
+    name, amount = validate_expense(name, amount, period)
+
+    with get_connection(db_path) as connection:
+        cursor = connection.execute(
+            """
+            UPDATE expenses
+            SET name = ?,
+                amount = ?,
+                period = ?,
+                is_tracked = ?
+            WHERE id = ?
+              AND is_active = 1
+              AND household_id = (
+                  SELECT id FROM households
+                  WHERE account_id = ?
+              )
+            """,
+            (
+                name,
+                amount,
+                period,
+                int(bool(is_tracked)),
+                expense_id,
+                account_id
+            )
+        )
+
+        return cursor.rowcount > 0
+
+
+def deactivate_expense(account_id: int, expense_id: int, db_path: Path = DATABASE_PATH) -> bool:
+
+    with get_connection(db_path) as connection:
+        cursor = connection.execute(
+            """
+            UPDATE expenses
+            SET is_active = 0
+            WHERE id = ?
+              AND household_id = (
+                  SELECT id FROM households
+                  WHERE account_id = ?
+              )
+              AND is_active = 1
+            """,
+            (expense_id, account_id)
+        )
+
+        return cursor.rowcount > 0
+
+
+def delete_expense(account_id: int, expense_id: int, db_path: Path = DATABASE_PATH) -> bool:
+
+    with get_connection(db_path) as connection:
+        cursor = connection.execute(
+            """
+            DELETE FROM expenses
+            WHERE id = ?
+              AND household_id = (
+                  SELECT id FROM households
+                  WHERE account_id = ?
+              )
+            """,
+            (expense_id, account_id)
         )
 
         return cursor.rowcount > 0

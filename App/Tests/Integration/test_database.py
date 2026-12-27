@@ -17,7 +17,9 @@ def test_database_tables(db_connection):
         "accounts",
         "households",
         "members",
-        "settings"
+        "settings",
+        "expenses",
+        "expense_payments"
     }
 
     assert expected_tables.issubset(tables)
