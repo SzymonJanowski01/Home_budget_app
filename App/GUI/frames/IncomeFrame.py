@@ -14,16 +14,20 @@ class IncomeFrame(ctk.CTkFrame):
         self.db_path = db_path
 
         # Master frame geometry
-        self.grid_rowconfigure(1, weight=1)
+        self.grid_rowconfigure(2, weight=1)
         self.grid_columnconfigure(0, weight=1)
 
         # Sub frames initialization
+        self.income_split_frame = ctk.CTkFrame(self, corner_radius=20)
+        self.income_split_frame.grid(row=0, column=0, sticky="nsew", pady=5)
         self.user_management_frame = ctk.CTkFrame(self, corner_radius=20)
-        self.user_management_frame.grid(row=0, column=0, sticky="nsew")
+        self.user_management_frame.grid(row=1, column=0, sticky="nsew")
         self.user_list_frame = ctk.CTkFrame(self, corner_radius=20)
-        self.user_list_frame.grid(row=1, column=0, sticky="nsew", pady=5)
+        self.user_list_frame.grid(row=2, column=0, sticky="nsew", pady=5)
 
         # Sub frames geometry
+        self.income_split_frame.columnconfigure(0, weight=1)
+
         self.user_management_frame.columnconfigure((1, 2, 3), weight=0)
         self.user_management_frame.columnconfigure((0, 4), weight=1)
 
@@ -34,31 +38,31 @@ class IncomeFrame(ctk.CTkFrame):
         self.currently_editing_user_id = None
 
         # User_management_frame widgets
-        self.label = ctk.CTkLabel(self.user_management_frame, text="Chose income split:",
+        self.label = ctk.CTkLabel(self.income_split_frame, text="Chose income split:",
                                   font=ctk.CTkFont(size=20, weight="bold"))
-        self.label.grid(row=0, column=0, columnspan=100, pady=20, padx=20)
+        self.label.grid(row=0, column=0, columnspan=100, pady=(20, 10), padx=20)
 
-        self.budget_split_button = ctk.CTkSegmentedButton(self.user_management_frame, corner_radius=50, height=35,
+        self.budget_split_button = ctk.CTkSegmentedButton(self.income_split_frame, corner_radius=50, height=35,
                                                           border_width=5, selected_color=("gray75", "gray25"),
                                                           selected_hover_color=("gray70", "gray30"),
                                                           values=["Equal", "Proportionate"],
                                                           command=self.on_segmented_button_click)
-        self.budget_split_button.grid(row=1, column=0, columnspan=100, pady=10, padx=10)
+        self.budget_split_button.grid(row=1, column=0, columnspan=100, pady=(0, 15), padx=10)
         # TODO: get split button selection from db
         self.budget_split_button.set("Equal")
 
         self.new_user_name_entry = ctk.CTkEntry(self.user_management_frame, placeholder_text="Enter user name",
                                                 width=200, height=35, corner_radius=50)
         self.new_user_name_entry.bind("<Return>", lambda e: self.confirm_user_button_event())
-        self.new_user_name_entry.grid(row=3, column=1, padx=5, pady=10)
+        self.new_user_name_entry.grid(row=3, column=1, padx=5, pady=(15, 15))
         self.new_user_income_entry = ctk.CTkEntry(self.user_management_frame, placeholder_text="Enter user income",
                                                   width=200, height=35, corner_radius=50)
         self.new_user_income_entry.bind("<Return>", lambda e: self.confirm_user_button_event())
-        self.new_user_income_entry.grid(row=3, column=2, padx=5, pady=10)
+        self.new_user_income_entry.grid(row=3, column=2, padx=5, pady=(15, 15))
         self.confirm_user_button = ctk.CTkButton(self.user_management_frame, text="Confirm", fg_color="blue",
                                                  hover_color="darkblue", corner_radius=50, height=35, width=20,
                                                  command=self.confirm_user_button_event)
-        self.confirm_user_button.grid(row=3, column=3, padx=5, pady=10)
+        self.confirm_user_button.grid(row=3, column=3, padx=5, pady=(15, 15))
 
         self.add_users_label = ctk.CTkLabel(self.user_management_frame, text="Let's add some users to get started!",
                                             font=ctk.CTkFont(size=16))
@@ -133,7 +137,7 @@ class IncomeFrame(ctk.CTkFrame):
             }
 
         if len(self.users) == 0:
-            self.add_users_label.grid(row=6, column=0, columnspan=100, pady=20, padx=20)
+            self.add_users_label.grid(row=6, column=0, columnspan=100, pady=(0, 15), padx=20)
             return
 
         self.add_users_label.grid_forget()
