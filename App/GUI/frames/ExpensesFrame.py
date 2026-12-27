@@ -224,7 +224,34 @@ class ExpensesFrame(ctk.CTkFrame):
         widgets["cancel_button"].grid(row=widgets["row"], column=6, padx=5, pady=5)
 
     def save_modified_expense(self, expense_id):
-        pass
+        widgets = self.expense_widgets[expense_id]
+
+        name = widgets["name"].get().strip()
+        amount_txt = widgets["amount"].get().strip()
+        period = widgets["period"].get()
+        tracked = bool(widgets["tracked"].get())
+
+        try:
+            amount = float(amount_txt)
+
+            updated = update_expense(self.account_id, expense_id, name, amount, period, tracked, db_path=self.db_path)
+
+            if not updated:
+                CTkMessagebox(
+                    title="Update Failed",
+                    message="Failed to find or update the expense",
+                    icon="error"
+                )
+                return
+
+            self.currently_editing_expense_id = None
+            self.load_expenses()
+        except ValueError:
+            CTkMessagebox(
+                title="Invalid Input",
+                message="Please enter a valid name and an amount greater than zero.",
+                icon="cancel"
+            )
 
     def cancel_editing(self, expense_id):
         widgets = self.expense_widgets[expense_id]
