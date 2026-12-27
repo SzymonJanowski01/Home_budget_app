@@ -403,7 +403,7 @@ class ExpensesFrame(ctk.CTkFrame):
         occurrences_per_year = {
             "Daily": 365,
             "Weekly": 52,
-            "Bi-Weekly": 26,
+            "Bi-weekly": 26,
             "Monthly": 12,
             "Bi-monthly": 6,
             "Quarterly": 4,
