@@ -89,12 +89,13 @@ class MainWindow(ctk.CTkFrame):
         for F in (HomeFrame, IncomeFrame, ExpensesFrame, AnalyticsFrame, HistoryFrame):
             frame = F(self.container, account_id=self.account_id, db_path=self.db_path, corner_radius=20)
             self.frames[F.__name__] = frame
-            frame.grid(row=0, column=0, sticky="nsew")
 
         self.show_frame("HomeFrame")
 
     def show_frame(self, frame_name: str) -> None:
         frame = self.frames[frame_name]
+
+        frame.grid(row=0, column=0, sticky="nsew")
         frame.tkraise()
 
         for name, btn in self.nav_buttons.items():
