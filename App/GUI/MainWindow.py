@@ -5,6 +5,7 @@ from PIL import Image
 from GUI.frames.HomeFrame import HomeFrame
 from GUI.frames.IncomeFrame import IncomeFrame
 from GUI.frames.ExpensesFrame import ExpensesFrame
+from GUI.frames.PaymentTrackerFrame import PaymentTrackerFrame
 from GUI.frames.AnalyticsFrame import AnalyticsFrame
 from GUI.frames.HistoryFrame import HistoryFrame
 from Database.database import DATABASE_PATH
@@ -32,7 +33,7 @@ class MainWindow(ctk.CTkFrame):
         # Navigation frame
         self.nav_frame = ctk.CTkFrame(self, corner_radius=0)
         self.nav_frame.grid(row=0, column=0, sticky="nsew")
-        self.nav_frame.grid_rowconfigure(5, weight=1)
+        self.nav_frame.grid_rowconfigure(6, weight=1)
 
         # Other frames navigation buttons
         self.nav_buttons = {}
@@ -60,6 +61,14 @@ class MainWindow(ctk.CTkFrame):
                                                           command=lambda: self.show_frame("ExpensesFrame"))
         self.nav_buttons["ExpensesFrame"].grid(row=2, column=0, sticky="ew")
 
+        self.nav_buttons["PaymentTrackerFrame"] = ctk.CTkButton(self.nav_frame, corner_radius=0, height=40, border_spacing=10,
+                                                          text="Payment Tracker", fg_color="transparent",
+                                                          text_color=("gray10", "gray90"),
+                                                          hover_color=("gray70", "gray30"),
+                                                          anchor="w", font=ctk.CTkFont(size=15),
+                                                          command=lambda: self.show_frame("PaymentTrackerFrame"))
+        self.nav_buttons["PaymentTrackerFrame"].grid(row=3, column=0, sticky="ew")
+
         self.nav_buttons["AnalyticsFrame"] = ctk.CTkButton(self.nav_frame, corner_radius=0, height=40,
                                                            border_spacing=10,
                                                            text="Analytics", fg_color="transparent",
@@ -67,18 +76,18 @@ class MainWindow(ctk.CTkFrame):
                                                            hover_color=("gray70", "gray30"),
                                                            anchor="w", font=ctk.CTkFont(size=15),
                                                            command=lambda: self.show_frame("AnalyticsFrame"))
-        self.nav_buttons["AnalyticsFrame"].grid(row=3, column=0, sticky="ew")
+        self.nav_buttons["AnalyticsFrame"].grid(row=4, column=0, sticky="ew")
         self.nav_buttons["HistoryFrame"] = ctk.CTkButton(self.nav_frame, corner_radius=0, height=40, border_spacing=10,
                                                          text="History", fg_color="transparent",
                                                          text_color=("gray10", "gray90"),
                                                          hover_color=("gray70", "gray30"),
                                                          anchor="w", font=ctk.CTkFont(size=15),
                                                          command=lambda: self.show_frame("HistoryFrame"))
-        self.nav_buttons["HistoryFrame"].grid(row=4, column=0, sticky="ew")
+        self.nav_buttons["HistoryFrame"].grid(row=5, column=0, sticky="ew")
 
         self.appearance_mode_menu = ctk.CTkOptionMenu(self.nav_frame, values=["System", "Light", "Dark"],
                                                       command=self.change_appearance_mode_event)
-        self.appearance_mode_menu.grid(row=6, column=0, padx=20, pady=20, sticky="s")
+        self.appearance_mode_menu.grid(row=7, column=0, padx=20, pady=20, sticky="s")
 
         self.container = ctk.CTkFrame(self, fg_color="transparent")
         self.container.grid(row=0, column=1, padx=15, pady=15, sticky="nsew")
@@ -86,7 +95,7 @@ class MainWindow(ctk.CTkFrame):
         self.container.grid_columnconfigure(0, weight=1)
 
         self.frames = {}
-        for F in (HomeFrame, IncomeFrame, ExpensesFrame, AnalyticsFrame, HistoryFrame):
+        for F in (HomeFrame, IncomeFrame, ExpensesFrame, AnalyticsFrame, HistoryFrame, PaymentTrackerFrame):
             frame = F(self.container, account_id=self.account_id, db_path=self.db_path, corner_radius=20)
             self.frames[F.__name__] = frame
 
