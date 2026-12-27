@@ -151,6 +151,7 @@ class ExpensesFrame(ctk.CTkFrame):
         for column, (_, weight) in columns.items():
             self.expenses_scrollable_frame.grid_columnconfigure(column, weight=weight)
 
+    # region Add expenses methods
     def load_expenses(self):
         if self.account_id is None:
             self.expenses = {}
@@ -202,6 +203,7 @@ class ExpensesFrame(ctk.CTkFrame):
 
         self.focus_set()
 
+    # region Edit expenses methods
     def edit_expense(self, expense_id):
         if self.currently_editing_expense_id is not None:
             CTkMessagebox(title="Invalid action", message="You cannot edit one expense at a time.", icon="cancel")
@@ -293,6 +295,7 @@ class ExpensesFrame(ctk.CTkFrame):
 
         self.currently_editing_expense_id = None
 
+    # region Remove expenses methods
     def remove_expense(self, expense_id):
         if self.currently_editing_expense_id is not None:
             CTkMessagebox(
@@ -331,6 +334,7 @@ class ExpensesFrame(ctk.CTkFrame):
 
         self.load_expenses()
 
+    # region Filter/sort methods
     def filter_expenses(self):
         search_query = self.expense_search_entry.get().strip().lower()
 
@@ -398,6 +402,7 @@ class ExpensesFrame(ctk.CTkFrame):
             self.toggle_add_expense_button.configure(text="−")
             self.add_expenses_visible = True
 
+    # region GUI update methods
     def update_summary(self):
         yearly_total = 0.0
 
