@@ -62,7 +62,7 @@ class ExpensesFrame(ctk.CTkFrame):
 
         self.add_expense_label = ctk.CTkLabel(self.add_expense_frame, text="Add New Expense:",
                                               font=ctk.CTkFont(size=20, weight="bold"))
-        self.add_expense_label.grid(row=0, column=0, columnspan=7, padx=(15, 10), pady=(20, 10))
+        self.add_expense_label.grid(row=0, column=0, columnspan=7, padx=(15, 10), pady=(20, 15))
 
         self.toggle_add_expense_button = ctk.CTkButton(self.add_expense_frame, text="-", width=30, height=30,
                                                        corner_radius=25, font=ctk.CTkFont(size=20, weight="bold"),
@@ -73,24 +73,24 @@ class ExpensesFrame(ctk.CTkFrame):
 
         self.new_expense_name_entry = ctk.CTkEntry(self.add_expense_frame, placeholder_text="Expense name", width=200,
                                                    height=35, corner_radius=50)
-        self.new_expense_name_entry.grid(row=1, column=1, padx=5, pady=10)
+        self.new_expense_name_entry.grid(row=1, column=1, padx=5, pady=(5, 20))
         self.new_expense_amount_entry = ctk.CTkEntry(self.add_expense_frame, placeholder_text="Amount", width=200,
                                                      height=35, corner_radius=50)
-        self.new_expense_amount_entry.grid(row=1, column=2, padx=5, pady=10)
+        self.new_expense_amount_entry.grid(row=1, column=2, padx=5, pady=(5, 20))
         self.new_expense_period_option = ctk.CTkOptionMenu(self.add_expense_frame,
                                                            values=["Daily", "Weekly", "Bi-weekly", "Monthly",
                                                                    "Bi-monthly", "Quarterly", "Yearly"],
                                                            width=100, height=35, corner_radius=50, anchor="e")
         self.new_expense_period_option.set("Monthly")
-        self.new_expense_period_option.grid(row=1, column=3, padx=5, pady=10)
+        self.new_expense_period_option.grid(row=1, column=3, padx=5, pady=(5, 20))
         self.new_expense_tracked_checkbox = ctk.CTkCheckBox(self.add_expense_frame, text="Track Expense")
-        self.new_expense_tracked_checkbox.grid(row=1, column=4, padx=10, pady=10)
+        self.new_expense_tracked_checkbox.grid(row=1, column=4, padx=10, pady=(5, 20))
         self.separator_label = ctk.CTkLabel(self.add_expense_frame, text="|", font=ctk.CTkFont(size=20, weight="bold"))
-        self.separator_label.grid(row=1, column=5, padx=0, pady=(5, 15))
+        self.separator_label.grid(row=1, column=5, padx=0, pady=(5, 20))
         self.confirm_expense_button = ctk.CTkButton(self.add_expense_frame, text="Confirm", fg_color="Green",
                                                     hover_color="darkgreen", corner_radius=50, width=50, height=35,
                                                     command=self.add_new_expense)
-        self.confirm_expense_button.grid(row=1, column=6, padx=0, pady=(5, 15), sticky="w")
+        self.confirm_expense_button.grid(row=1, column=6, padx=0, pady=(5, 20), sticky="w")
 
     # region List
     def create_expenses_list_frame(self):
@@ -290,11 +290,43 @@ class ExpensesFrame(ctk.CTkFrame):
 
         self.currently_editing_expense_id = None
 
-    def deactivate_expense(self, expense_id):
-        pass
-
     def remove_expense(self, expense_id):
-        pass
+        if self.currently_editing_expense_id is not None:
+            CTkMessagebox(
+                title="Invalid Action",
+                message="Please finish editing the current expense first.",
+                icon="warning"
+            )
+            return
+
+        response = CTkMessagebox(
+            title="Remove expense",
+            message=(
+                "\nHow would you like to remove the expense?\n\n\n"
+                "Deactivate: Delete the expense and preserve its payment history.\n\n"
+                "Delete: PERMAMENTLY DELETE THE EXPENSE AND ITS PAYMENT HISTORY\n\n"
+                "Cancel: Keep the expense.\n"
+            ),
+            icon="question",
+            option_3="Deactivate",
+            option_2="PERMAMENTLY DELETE",
+            option_1="Cancel",
+            button_color="#E6A0A0",
+            button_hover_color="#C62828",
+            width=450,
+            height=250
+        ).get()
+
+        if response == "Deactivate":
+            deactivate_expense(self.account_id, expense_id, db_path=self.db_path)
+
+        elif response == "PERMAMENTLY DELETE":
+            delete_expense(self.account_id, expense_id, db_path=self.db_path)
+
+        else:
+            return
+
+        self.load_expenses()
 
     def filter_expenses(self):
         pass
