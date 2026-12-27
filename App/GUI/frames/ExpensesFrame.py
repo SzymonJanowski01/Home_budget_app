@@ -85,6 +85,7 @@ class ExpensesFrame(ctk.CTkFrame):
         self.new_expense_period_option.grid(row=1, column=3, padx=5, pady=(5, 20))
         self.new_expense_tracked_checkbox = ctk.CTkCheckBox(self.add_expense_frame, text="Track Expense")
         self.new_expense_tracked_checkbox.grid(row=1, column=4, padx=10, pady=(5, 20))
+        self.new_expense_tracked_checkbox.select()
         self.separator_label = ctk.CTkLabel(self.add_expense_frame, text="|", font=ctk.CTkFont(size=20, weight="bold"))
         self.separator_label.grid(row=1, column=5, padx=0, pady=(5, 20))
         self.confirm_expense_button = ctk.CTkButton(self.add_expense_frame, text="Confirm", fg_color="Green",
@@ -197,7 +198,7 @@ class ExpensesFrame(ctk.CTkFrame):
         self.new_expense_name_entry.delete(0, "end")
         self.new_expense_amount_entry.delete(0, "end")
         self.new_expense_period_option.set("Monthly")
-        self.new_expense_tracked_checkbox.deselect()
+        self.new_expense_tracked_checkbox.select()
 
         self.focus_set()
 
