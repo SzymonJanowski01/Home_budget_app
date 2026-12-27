@@ -95,7 +95,7 @@ class ExpensesFrame(ctk.CTkFrame):
 
     # region List
     def create_expenses_list_frame(self):
-        self.expenses_list_frame = ctk.CTkFrame(self, corner_radius=50)
+        self.expenses_list_frame = ctk.CTkFrame(self, corner_radius=20)
         self.expenses_list_frame.grid(row=2, column=0, sticky="nsew", padx=5, pady=5)
 
         self.expenses_list_frame.grid_columnconfigure(0, weight=1)
