@@ -108,16 +108,18 @@ class ExpensesFrame(ctk.CTkFrame):
 
         self.expense_search_entry = ctk.CTkEntry(self.expenses_toolbar_frame, placeholder_text="Search expense...",
                                                  width=300, height=35, corner_radius=50)
+        self.expense_search_entry.bind("<KeyRelease>", lambda e: self.refresh_expense_list())
         self.expense_search_entry.grid(row=0, column=1, padx=5, sticky="ew")
 
         self.expense_sort_options = ctk.CTkOptionMenu(self.expenses_toolbar_frame,
                                                       values=["Name", "Cost", "Period", "Tracked"], width=100,
                                                       height=35, corner_radius=50)
         self.expense_sort_options.set("Name")
+        self.expense_sort_options.configure(command=lambda choice: self.refresh_expense_list())
         self.expense_sort_options.grid(row=0, column=2, padx=5)
 
-        self.expense_sort_direction_button = ctk.CTkButton(self.expenses_toolbar_frame, text="↑",
-                                                           width=35, height=35, corner_radius=50)
+        self.expense_sort_direction_button = ctk.CTkButton(self.expenses_toolbar_frame, text="↑", width=35, height=35,
+                                                           corner_radius=50, command=self.toggle_sort_direction)
         self.expense_sort_direction_button.grid(row=0, column=3, padx=5)
 
         # region List headers
@@ -329,13 +331,48 @@ class ExpensesFrame(ctk.CTkFrame):
         self.load_expenses()
 
     def filter_expenses(self):
-        pass
+        search_query = self.expense_search_entry.get().strip().lower()
+
+        return [
+            (expense_id, expense)
+            for expense_id, expense in self.expenses.items()
+            if search_query in expense["name"].lower()
+        ]
 
     def sort_expenses(self, expenses):
-        pass
+        sort_by = self.expense_sort_options.get()
+
+        if sort_by == "Name":
+            key = lambda item: item[1]["name"].lower()
+        elif sort_by == "Cost":
+            key = lambda item: item[1]["amount"]
+        elif sort_by == "Period":
+            period_order = {
+                "Daily": 1,
+                "Weekly": 2,
+                "Bi-weekly": 3,
+                "Monthly": 4,
+                "Bi-monthly": 5,
+                "Quarterly": 6,
+                "Yearly": 7
+            }
+            key = lambda item: period_order[item[1]["period"]]
+        elif sort_by == "Tracked":
+            key = lambda item: not item[1]["is_tracked"]
+        else:
+            return expenses
+
+        return sorted(expenses, key=key, reverse=not self.sort_ascending)
 
     def toggle_sort_direction(self):
-        pass
+        self.sort_ascending = not self.sort_ascending
+
+        if self.sort_ascending:
+            self.expense_sort_direction_button.configure(text="↑")
+        else:
+            self.expense_sort_direction_button.configure(text="↓")
+
+        self.refresh_expense_list()
 
     def toggle_add_expense_frame_visible(self):
         if self.add_expenses_visible:
@@ -384,15 +421,16 @@ class ExpensesFrame(ctk.CTkFrame):
     def refresh_expense_list(self):
         self.clear_expense_list()
 
+        expenses = self.filter_expenses()
+        expenses = self.sort_expenses(expenses)
+
         if not self.expenses:
             empty_label = ctk.CTkLabel(self.expenses_scrollable_frame, text="No expenses has been added yet",
                                        font=ctk.CTkFont(size=16))
             empty_label.grid(row=0, column=0, columnspan=7, pady=20)
             return
 
-        sorted_expenses = sorted(self.expenses.items(), key=lambda item: item[1]["name"].casefold())
-
-        for counter, (expense_id, expense) in enumerate(sorted_expenses):
+        for counter, (expense_id, expense) in enumerate(expenses):
             row = counter
 
             name_entry = ctk.CTkEntry(self.expenses_scrollable_frame, height=35, corner_radius=50)
