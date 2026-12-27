@@ -115,8 +115,8 @@ class ExpensesFrame(ctk.CTkFrame):
         self.expense_sort_options.set("Name")
         self.expense_sort_options.grid(row=0, column=2, padx=5)
 
-        self.expense_sort_direction_button = ctk.CTkButton(self.expenses_toolbar_frame, text="Ascending ↑",
-                                                           width=120, height=35, corner_radius=50)
+        self.expense_sort_direction_button = ctk.CTkButton(self.expenses_toolbar_frame, text="↑",
+                                                           width=35, height=35, corner_radius=50)
         self.expense_sort_direction_button.grid(row=0, column=3, padx=5)
 
         # region List headers
@@ -147,7 +147,15 @@ class ExpensesFrame(ctk.CTkFrame):
             self.expenses_scrollable_frame.grid_columnconfigure(column, weight=weight)
 
     def load_expenses(self):
-        pass
+        if self.account_id is None:
+            self.expenses = {}
+        else:
+            expenses = get_expenses(self.account_id, db_path=self.db_path)
+
+            self.expenses = {expense["id"]: expense for expense in expenses}
+
+        self.update_summary()
+        self.refresh_expense_list()
 
     def add_new_expense(self):
         pass
@@ -155,16 +163,16 @@ class ExpensesFrame(ctk.CTkFrame):
     def edit_expense(self, expense_id):
         pass
 
-    def save_modified_expense(self):
+    def save_modified_expense(self, expense_id):
         pass
 
-    def cancel_editing(self):
+    def cancel_editing(self, expense_id):
         pass
 
-    def deactivate_expense(self):
+    def deactivate_expense(self, expense_id):
         pass
 
-    def remove_expense(self):
+    def remove_expense(self, expense_id):
         pass
 
     def filter_expenses(self):
@@ -200,7 +208,94 @@ class ExpensesFrame(ctk.CTkFrame):
             self.add_expenses_visible = True
 
     def update_summary(self):
-        pass
+        yearly_total = 0.0
+
+        occurrences_per_year = {
+            "Daily": 365,
+            "Weekly": 52,
+            "Bi-Weekly": 26,
+            "Monthly": 12,
+            "Bi-monthly": 6,
+            "Quarterly": 4,
+            "Yearly": 1
+        }
+
+        for expense in self.expenses.values():
+            yearly_total += (expense["amount"] * occurrences_per_year[expense["period"]])
+
+        monthly_total = yearly_total / 12
+
+        self.monthly_expenses_label.configure(text=f"Monthly Expenses: {monthly_total:,.2f}")
+        self.yearly_expenses_label.configure(text=f"Yearly Expenses: {yearly_total:,.2f}")
+
+    def refresh_expense_list(self):
+        self.clear_expense_list()
+
+        if not self.expenses:
+            empty_label = ctk.CTkLabel(self.expenses_scrollable_frame, text="No expenses has been added yet",
+                                       font=ctk.CTkFont(size=16))
+            empty_label.grid(row=0, column=0, columnspan=7, pady=20)
+            return
+
+        sorted_expenses = sorted(self.expenses.items(), key=lambda item: item[1]["name"].casefold())
+
+        for counter, (expense_id, expense) in enumerate(sorted_expenses):
+            row = counter
+
+            name_entry = ctk.CTkEntry(self.expenses_scrollable_frame, height=35, corner_radius=50)
+            name_entry.insert(0, expense["name"])
+            name_entry.config(state="disabled")
+            name_entry.grid(row=row, column=0, padx=5, pady=5, sticky="ew")
+
+            amount_entry = ctk.CTkEntry(self.expenses_scrollable_frame, height=35, corner_radius=50)
+            amount_entry.insert(0, expense["amount"])
+            amount_entry.config(state="disabled")
+            amount_entry.grid(row=row, column=1, padx=5, pady=5, sticky="ew")
+
+            period_option = ctk.CTkOptionMenu(self.expenses_scrollable_frame,
+                                              values=["Daily", "Weekly", "Bi-weekly", "Monthly", "Yearly"], height=35,
+                                              corner_radius=50)
+            period_option.set(expense["period"])
+            period_option.configure(state="disabled")
+            period_option.grid(row=row, column=2, padx=5, pady=5, sticky="ew")
+
+            tracked_checkbox = ctk.CTkCheckBox(self.expenses_scrollable_frame, text="")
+            tracked_checkbox.select() if expense["is_tracked"] else tracked_checkbox.deselect()
+            tracked_checkbox.configure(state="disabled")
+            tracked_checkbox.grid(row=row, column=3, padx=5, pady=5)
+
+            edit_button = ctk.CTkButton(self.expenses_scrollable_frame, text="Edit", fg_color="blue",
+                                        hover_color="darkblue", corner_radius=50, height=35, width=70,
+                                        command=lambda eid=expense_id: self.edit_expense(eid))
+            edit_button.grid(row=row, column=4, padx=5, pady=5)
+
+            remove_button = ctk.CTkButton(self.expenses_scrollable_frame, text="Remove", fg_color="red",
+                                          hover_color="darkred", corner_radius=50, height=35, width=70,
+                                          command=lambda eid=expense_id: self.remove_expense(eid))
+            remove_button.grid(row=row, column=5, padx=5, pady=5)
+
+            confirm_button = ctk.CTkButton(self.expenses_scrollable_frame, text="Confirm", fg_color="green",
+                                           hover_color="darkgreen", corner_radius=50, height=35, width=70,
+                                           command=lambda eid=expense_id: self.save_modified_expense(eid))
+
+            cancel_button = ctk.CTkButton(self.expenses_scrollable_frame, text="Cancel", fg_color="red",
+                                          hover_color="darkred", corner_radius=50, height=35, width=70,
+                                          command=lambda eid=expense_id: self.cancel_editing(eid))
+
+            self.expense_widgets[expense_id] = {
+                "name": name_entry,
+                "amount": amount_entry,
+                "period": period_option,
+                "tracked_checkbox": tracked_checkbox,
+                "edit_button": edit_button,
+                "remove_button": remove_button,
+                "confirm_button": confirm_button,
+                "cancel_button": cancel_button,
+                "row": row
+            }
 
     def clear_expense_list(self):
-        pass
+        for widget in self.expenses_scrollable_frame.winfo_children():
+            widget.grid_remove()
+
+        self.expense_widgets = {}
