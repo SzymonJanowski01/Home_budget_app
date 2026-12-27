@@ -250,6 +250,27 @@ def get_expenses(account_id: int, db_path: Path = DATABASE_PATH, active_only: bo
         return [dict(row) for row in rows]
 
 
+def get_monthly_expenses_total(account_id: int, db_path: Path = DATABASE_PATH):
+    expenses = get_expenses(account_id, db_path=db_path)
+
+    occurrences_per_year = {
+        "Daily": 365,
+        "Weekly": 52,
+        "Bi-weekly": 26,
+        "Monthly": 12,
+        "Bi-monthly": 6,
+        "Quarterly": 4,
+        "Yearly": 1
+    }
+
+    yearly_total = sum(
+        expense["amount"] * occurrences_per_year[expense["period"]]
+        for expense in expenses
+    )
+
+    return yearly_total / 12
+
+
 def add_expense(account_id: int, name: str, amount: float, period: str, is_tracked: bool = False,
                 db_path: Path = DATABASE_PATH) -> int:
 

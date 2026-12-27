@@ -2,7 +2,8 @@ import customtkinter as ctk
 from CTkMessagebox import CTkMessagebox
 from PIL import Image
 
-from Database.database import get_members, add_member, update_member, delete_member, DATABASE_PATH
+from Database.database import (get_members, add_member, update_member, delete_member, get_monthly_expenses_total,
+                               DATABASE_PATH)
 
 
 class IncomeFrame(ctk.CTkFrame):
@@ -62,12 +63,12 @@ class IncomeFrame(ctk.CTkFrame):
         self.add_users_label = ctk.CTkLabel(self.user_management_frame, text="Let's add some users to get started!",
                                             font=ctk.CTkFont(size=16))
 
-        # Load existing users from DB, otherwise create empty list
         self.users = {}
-        # 1: {"name": "Alice", "income": 5000}, 2: {"name": "Bob", "income": 3000}
 
-        # TODO: implement DB functionality to load expenses from DB
-        self.cumulative_monthly_expenses = 1000
+        if self.account_id is None:
+            self.cumulative_monthly_expenses = 0.0
+        else:
+            self.cumulative_monthly_expenses = get_monthly_expenses_total(self.account_id, db_path=self.db_path)
 
         self.load_users()
 
@@ -243,11 +244,11 @@ class IncomeFrame(ctk.CTkFrame):
                 raise ValueError
 
             updated = update_member(self.account_id,
-                user_id,
-                widgets["name"].get(),
-                float(widgets["income"].get()),
-                db_path=self.db_path
-            )
+                                    user_id,
+                                    widgets["name"].get(),
+                                    float(widgets["income"].get()),
+                                    db_path=self.db_path
+                                    )
 
             if not updated:
                 CTkMessagebox(
@@ -304,6 +305,14 @@ class IncomeFrame(ctk.CTkFrame):
                 icon="warning"
             )
             return
+
+        self.load_users()
+
+    def refresh(self):
+        if self.account_id is None:
+            self.cumulative_monthly_expenses = 0.0
+        else:
+            self.cumulative_monthly_expenses = get_monthly_expenses_total(self.account_id, db_path=self.db_path)
 
         self.load_users()
 

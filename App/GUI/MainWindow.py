@@ -98,6 +98,9 @@ class MainWindow(ctk.CTkFrame):
         frame.grid(row=0, column=0, sticky="nsew")
         frame.tkraise()
 
+        if frame_name == "IncomeFrame":
+            frame.refresh()
+
         for name, btn in self.nav_buttons.items():
             if name == frame_name:
                 btn.configure(fg_color=("gray75", "gray25"))
