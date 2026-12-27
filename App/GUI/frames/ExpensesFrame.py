@@ -79,7 +79,7 @@ class ExpensesFrame(ctk.CTkFrame):
         self.new_expense_amount_entry.grid(row=1, column=2, padx=5, pady=10)
         self.new_expense_period_option = ctk.CTkOptionMenu(self.add_expense_frame,
                                                            values=["Daily", "Weekly", "Bi-weekly", "Monthly",
-                                                                   "Bi-monthly", "Quarterly", "Quarterly", "Yearly"],
+                                                                   "Bi-monthly", "Quarterly", "Yearly"],
                                                            width=100, height=35, corner_radius=50, anchor="e")
         self.new_expense_period_option.set("Monthly")
         self.new_expense_period_option.grid(row=1, column=3, padx=5, pady=10)
@@ -88,7 +88,8 @@ class ExpensesFrame(ctk.CTkFrame):
         self.separator_label = ctk.CTkLabel(self.add_expense_frame, text="|", font=ctk.CTkFont(size=20, weight="bold"))
         self.separator_label.grid(row=1, column=5, padx=0, pady=(5, 15))
         self.confirm_expense_button = ctk.CTkButton(self.add_expense_frame, text="Confirm", fg_color="Green",
-                                                    hover_color="darkgreen", corner_radius=50, width=50, height=35)
+                                                    hover_color="darkgreen", corner_radius=50, width=50, height=35,
+                                                    command=self.add_new_expense)
         self.confirm_expense_button.grid(row=1, column=6, padx=0, pady=(5, 15), sticky="w")
 
     # region List
@@ -128,8 +129,9 @@ class ExpensesFrame(ctk.CTkFrame):
             1: ("Cost", 2),
             2: ("Period", 2),
             3: ("Tracked", 1),
-            4: ("Edit", 1),
-            5: ("Remove", 1)
+            4: (" ", 0),
+            5: ("Edit", 1),
+            6: ("Remove", 1)
         }
 
         for column, (text, weight) in columns.items():
@@ -158,16 +160,108 @@ class ExpensesFrame(ctk.CTkFrame):
         self.refresh_expense_list()
 
     def add_new_expense(self):
-        pass
+        if self.account_id is None:
+            CTkMessagebox(
+                title="Database error",
+                message="No account is currently selected",
+                icon="error"
+            )
+            return
+
+        try:
+            name = self.new_expense_name_entry.get().strip()
+            amount_txt = self.new_expense_amount_entry.get().strip()
+            period = self.new_expense_period_option.get()
+            is_tracked = bool(self.new_expense_tracked_checkbox.get())
+
+            amount = float(amount_txt)
+
+            if not name or amount <= 0:
+                raise ValueError
+
+            add_expense(self.account_id, name, amount, period, is_tracked, db_path=self.db_path)
+
+            self.clear_new_expenses()
+            self.load_expenses()
+
+        except ValueError:
+            CTkMessagebox(
+                title="Invalid Input",
+                message="Please enter a valid name and an amount greater than zero.",
+                icon="cancel"
+            )
+
+    def clear_new_expenses(self):
+        self.new_expense_name_entry.delete(0, "end")
+        self.new_expense_amount_entry.delete(0, "end")
+        self.new_expense_period_option.set("Monthly")
+        self.new_expense_tracked_checkbox.deselect()
+
+        self.focus_set()
 
     def edit_expense(self, expense_id):
-        pass
+        if self.currently_editing_expense_id is not None:
+            CTkMessagebox(title="Invalid action", message="You cannot edit one expense at a time.", icon="cancel")
+            return
+
+        self.currently_editing_expense_id = expense_id
+        widgets = self.expense_widgets[expense_id]
+
+        widgets["original_name"] = widgets["name"].get()
+        widgets["original_amount"] = widgets["amount"].get()
+        widgets["original_period"] = widgets["period"].get()
+        widgets["original_tracked"] = widgets["tracked"].get()
+
+        widgets["name"].configure(state="normal", border_color="yellow")
+        widgets["amount"].configure(state="normal", border_color="yellow")
+        widgets["period"].configure(state="normal")
+        widgets["tracked"].configure(state="normal")
+
+        widgets["edit_button"].grid_forget()
+        widgets["remove_button"].grid_forget()
+
+        widgets["confirm_button"].grid(row=widgets["row"], column=5, padx=5, pady=5)
+        widgets["cancel_button"].grid(row=widgets["row"], column=6, padx=5, pady=5)
 
     def save_modified_expense(self, expense_id):
         pass
 
     def cancel_editing(self, expense_id):
-        pass
+        widgets = self.expense_widgets[expense_id]
+
+        theme = ctk.ThemeManager.theme["CTkEntry"]
+        if widgets["name"]._get_appearance_mode() == "light":
+            default = 0
+        else:
+            default = 1
+
+        widgets["name"].configure(state="normal")
+        widgets["name"].delete(0, "end")
+        widgets["name"].insert(0, widgets["original_name"])
+        widgets["name"].configure(state="disabled", border_color=theme["border_color"][default])
+
+        widgets["amount"].configure(state="normal")
+        widgets["amount"].delete(0, "end")
+        widgets["amount"].insert(0, widgets["original_amount"])
+        widgets["amount"].configure(state="disabled", border_color=theme["border_color"][default])
+
+        widgets["period"].set(widgets["original_period"])
+        widgets["period"].configure(state="disabled")
+
+        if widgets["original_tracked"]:
+            widgets["tracked"].select()
+        else:
+            widgets["tracked"].deselect()
+
+        widgets["tracked"].configure(state="disabled")
+
+        widgets["confirm_button"].grid_forget()
+        widgets["cancel_button"].grid_forget()
+
+        widgets["edit_button"].grid(row=widgets["row"], column=5, padx=5, pady=5)
+        widgets["remove_button"].grid(row=widgets["row"], column=6, padx=5, pady=5)
+
+        self.currently_editing_expense_id = None
 
     def deactivate_expense(self, expense_id):
         pass
@@ -244,17 +338,17 @@ class ExpensesFrame(ctk.CTkFrame):
 
             name_entry = ctk.CTkEntry(self.expenses_scrollable_frame, height=35, corner_radius=50)
             name_entry.insert(0, expense["name"])
-            name_entry.config(state="disabled")
+            name_entry.configure(state="disabled")
             name_entry.grid(row=row, column=0, padx=5, pady=5, sticky="ew")
 
             amount_entry = ctk.CTkEntry(self.expenses_scrollable_frame, height=35, corner_radius=50)
             amount_entry.insert(0, expense["amount"])
-            amount_entry.config(state="disabled")
+            amount_entry.configure(state="disabled")
             amount_entry.grid(row=row, column=1, padx=5, pady=5, sticky="ew")
 
             period_option = ctk.CTkOptionMenu(self.expenses_scrollable_frame,
-                                              values=["Daily", "Weekly", "Bi-weekly", "Monthly", "Yearly"], height=35,
-                                              corner_radius=50)
+                                              values=["Daily", "Weekly", "Bi-weekly", "Monthly", "Bi-monthly",
+                                                      "Quarterly", "Yearly"], height=35, corner_radius=50)
             period_option.set(expense["period"])
             period_option.configure(state="disabled")
             period_option.grid(row=row, column=2, padx=5, pady=5, sticky="ew")
@@ -262,17 +356,21 @@ class ExpensesFrame(ctk.CTkFrame):
             tracked_checkbox = ctk.CTkCheckBox(self.expenses_scrollable_frame, text="")
             tracked_checkbox.select() if expense["is_tracked"] else tracked_checkbox.deselect()
             tracked_checkbox.configure(state="disabled")
-            tracked_checkbox.grid(row=row, column=3, padx=5, pady=5)
+            tracked_checkbox.grid(row=row, column=3, padx=5, pady=5, sticky="e")
+
+            expense_buttons_separator = ctk.CTkLabel(self.expenses_scrollable_frame, text="|",
+                                                     font=ctk.CTkFont(size=20, weight="bold"))
+            expense_buttons_separator.grid(row=row, column=4, padx=5, pady=5)
 
             edit_button = ctk.CTkButton(self.expenses_scrollable_frame, text="Edit", fg_color="blue",
                                         hover_color="darkblue", corner_radius=50, height=35, width=70,
                                         command=lambda eid=expense_id: self.edit_expense(eid))
-            edit_button.grid(row=row, column=4, padx=5, pady=5)
+            edit_button.grid(row=row, column=5, padx=5, pady=5)
 
             remove_button = ctk.CTkButton(self.expenses_scrollable_frame, text="Remove", fg_color="red",
                                           hover_color="darkred", corner_radius=50, height=35, width=70,
                                           command=lambda eid=expense_id: self.remove_expense(eid))
-            remove_button.grid(row=row, column=5, padx=5, pady=5)
+            remove_button.grid(row=row, column=6, padx=5, pady=5)
 
             confirm_button = ctk.CTkButton(self.expenses_scrollable_frame, text="Confirm", fg_color="green",
                                            hover_color="darkgreen", corner_radius=50, height=35, width=70,
@@ -286,7 +384,7 @@ class ExpensesFrame(ctk.CTkFrame):
                 "name": name_entry,
                 "amount": amount_entry,
                 "period": period_option,
-                "tracked_checkbox": tracked_checkbox,
+                "tracked": tracked_checkbox,
                 "edit_button": edit_button,
                 "remove_button": remove_button,
                 "confirm_button": confirm_button,
