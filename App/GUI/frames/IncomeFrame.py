@@ -19,11 +19,11 @@ class IncomeFrame(ctk.CTkFrame):
 
         # Sub frames initialization
         self.income_split_frame = ctk.CTkFrame(self, corner_radius=20)
-        self.income_split_frame.grid(row=0, column=0, sticky="nsew", pady=5)
+        self.income_split_frame.grid(row=0, column=0, sticky="nsew", padx=5, pady=5)
         self.user_management_frame = ctk.CTkFrame(self, corner_radius=20)
-        self.user_management_frame.grid(row=1, column=0, sticky="nsew")
+        self.user_management_frame.grid(row=1, column=0, sticky="nsew", padx=5, pady=5)
         self.user_list_frame = ctk.CTkFrame(self, corner_radius=20)
-        self.user_list_frame.grid(row=2, column=0, sticky="nsew", pady=5)
+        self.user_list_frame.grid(row=2, column=0, sticky="nsew", padx=5, pady=5)
 
         # Sub frames geometry
         self.income_split_frame.columnconfigure(0, weight=1)
