@@ -107,7 +107,7 @@ class MainWindow(ctk.CTkFrame):
         frame.grid(row=0, column=0, sticky="nsew")
         frame.tkraise()
 
-        if frame_name == "IncomeFrame":
+        if frame_name in ("IncomeFrame", "PaymentTrackerFrame"):
             frame.refresh()
 
         for name, btn in self.nav_buttons.items():
