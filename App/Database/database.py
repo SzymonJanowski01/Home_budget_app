@@ -3,8 +3,7 @@ import math
 from pathlib import Path
 from contextlib import contextmanager
 from collections.abc import Iterator
-
-from numpy.ma.extras import row_stack
+from datetime import date
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -200,7 +199,6 @@ def delete_member(account_id: int, member_id: int, db_path: Path = DATABASE_PATH
 
 # region Expense
 def validate_expense(name: str, amount: float, period: str) -> tuple[str, float]:
-
     name = name.strip()
 
     try:
@@ -221,13 +219,13 @@ def validate_expense(name: str, amount: float, period: str) -> tuple[str, float]
 
 
 def get_expenses(account_id: int, db_path: Path = DATABASE_PATH, active_only: bool = True) -> list[dict]:
-
     with get_connection(db_path) as connection:
         query = """
             SELECT expenses.id,
                    expenses.name,
                    expenses.amount,
                    expenses.period,
+                   expenses.reference_date,
                    expenses.is_tracked,
                    expenses.is_active,
                    expenses.created_at
@@ -273,7 +271,6 @@ def get_monthly_expenses_total(account_id: int, db_path: Path = DATABASE_PATH):
 
 def add_expense(account_id: int, name: str, amount: float, period: str, is_tracked: bool = False,
                 db_path: Path = DATABASE_PATH) -> int:
-
     name, amount = validate_expense(name, amount, period)
 
     with get_connection(db_path) as connection:
@@ -310,7 +307,6 @@ def add_expense(account_id: int, name: str, amount: float, period: str, is_track
 
 def update_expense(account_id: int, expense_id: int, name: str, amount: float, period: str, is_tracked: bool,
                    db_path: Path = DATABASE_PATH) -> bool:
-
     name, amount = validate_expense(name, amount, period)
 
     with get_connection(db_path) as connection:
@@ -342,7 +338,6 @@ def update_expense(account_id: int, expense_id: int, name: str, amount: float, p
 
 
 def deactivate_expense(account_id: int, expense_id: int, db_path: Path = DATABASE_PATH) -> bool:
-
     with get_connection(db_path) as connection:
         cursor = connection.execute(
             """
@@ -362,7 +357,6 @@ def deactivate_expense(account_id: int, expense_id: int, db_path: Path = DATABAS
 
 
 def delete_expense(account_id: int, expense_id: int, db_path: Path = DATABASE_PATH) -> bool:
-
     with get_connection(db_path) as connection:
         cursor = connection.execute(
             """
@@ -377,6 +371,50 @@ def delete_expense(account_id: int, expense_id: int, db_path: Path = DATABASE_PA
         )
 
         return cursor.rowcount > 0
+
+
+def set_expense_reference_date(account_id: int, expense_id: int, reference_date: date,
+                               db_path: Path = DATABASE_PATH) -> bool:
+    if not isinstance(reference_date, date):
+        raise TypeError("Reference date must be a datetime.date")
+
+    with get_connection(db_path) as connection:
+        cursor = connection.execute(
+            """
+            UPDATE expenses
+            SET reference_date = ?
+            WHERE id = ?
+                AND is_active = 1
+                AND is_tracked = 1
+                AND household_id = (
+                    SELECT id FROM households
+                    WHERE account_id = ?)
+            """,
+            (reference_date.isoformat(), expense_id, account_id)
+        )
+
+        return cursor.rowcount > 0
+
+
+def get_expense_paid_dates(account_id: int, expense_id: int, db_path: Path = DATABASE_PATH) -> set[date]:
+    with get_connection(db_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT expense_payments.scheduled_date
+            FROM expense_payments
+            JOIN expenses
+                ON expense_payments.expense_id = expenses.id
+            JOIN households
+                ON expenses.household_id = households.id
+            WHERE expenses.id = ?
+                AND households.account_id = ?
+                and expense_payments.scheduled_date IS NOT NULL
+            """,
+            (expense_id, account_id)
+        ).fetchall()
+
+        return {date.fromisoformat(row["scheduled_date"]) for row in rows}
+
 
 if __name__ == "__main__":
     initialize_db()
