@@ -10,6 +10,7 @@ from Database.database import (
     get_connection,
     set_expense_reference_date,
     get_expense_paid_dates,
+    get_last_expense_payment_date
 )
 
 
@@ -237,3 +238,74 @@ def test_get_expense_paid_dates_rejects_another_accounts_expense(test_db_path):
     )
 
     assert paid_dates == set()
+
+
+def test_get_last_expense_payment_date(test_db_path):
+    account_id = create_test_account(test_db_path)
+
+    expense_id = add_expense(
+        account_id,
+        "Rent",
+        1000,
+        "Monthly",
+        True,
+        db_path=test_db_path
+    )
+
+    with get_connection(test_db_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO expense_payments (
+                expense_id,
+                expense_name_snapshot,
+                amount_paid,
+                scheduled_date,
+                payment_date
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (expense_id, "Rent", 1000, "2026-11-10", "2026-11-12")
+        )
+
+        connection.execute(
+            """
+            INSERT INTO expense_payments (
+                expense_id,
+                expense_name_snapshot,
+                amount_paid,
+                scheduled_date,
+                payment_date
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (expense_id, "Rent", 1000, "2026-12-10", "2026-12-15")
+        )
+
+    result = get_last_expense_payment_date(
+        account_id,
+        expense_id,
+        db_path=test_db_path
+    )
+
+    assert result == date(2026, 12, 15)
+
+
+def test_get_last_expense_payment_date_returns_none(test_db_path):
+    account_id = create_test_account(test_db_path)
+
+    expense_id = add_expense(
+        account_id,
+        "Rent",
+        1000,
+        "Monthly",
+        True,
+        db_path=test_db_path
+    )
+
+    result = get_last_expense_payment_date(
+        account_id,
+        expense_id,
+        db_path=test_db_path
+    )
+
+    assert result is None
