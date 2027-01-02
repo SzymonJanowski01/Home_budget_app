@@ -416,6 +416,52 @@ def get_expense_paid_dates(account_id: int, expense_id: int, db_path: Path = DAT
         return {date.fromisoformat(row["scheduled_date"]) for row in rows}
 
 
+def get_last_expense_payment_date(account_id: int, expense_id: int, db_path: Path = DATABASE_PATH) -> date | None:
+    with get_connection(db_path) as connection:
+        row = connection.execute(
+            """
+            SELECT expense_payments.payment_date
+            FROM expense_payments
+            JOIN expenses
+                ON expense_payments.expense_id = expenses.id
+            JOIN households
+                ON expenses.household_id = households.id
+            WHERE expenses.id = ?
+                AND households.account_id = ?
+            ORDER BY expense_payments.payment_date DESC,
+                    expense_payments.id DESC
+            LIMIT 1
+            """,
+            (expense_id, account_id)
+        ).fetchone()
+
+        if row is None:
+            return None
+
+        return date.fromisoformat(row["payment_date"])
+
+
+def get_last_expense_payment_dates(account_id: int, db_path: Path = DATABASE_PATH) -> dict[int, date]:
+    with get_connection(db_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT 
+                expense_payments.expense_id,
+                MAX(expense_payments.payment_date) AS last_expense_payment_date
+            FROM expense_payments
+            JOIN expenses
+                ON expense_payments.expense_id = expenses.id
+            JOIN households
+                ON expenses.household_id = households.id
+            WHERE households.account_id = ?
+            GROUP BY expense_payments.expense_id
+            """,
+            (account_id,)
+        ).fetchall()
+
+        return {row["expense_id"]: date.fromisoformat(row["last_payment_date"]) for row in rows}
+
+
 if __name__ == "__main__":
     initialize_db()
     print(f"Database initialized at: {DATABASE_PATH}")
